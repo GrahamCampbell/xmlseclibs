@@ -5,8 +5,8 @@ Direct RSA-1.5 encryption with the opt-in is send-only: the built-in key decline
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Crypt\RSA;
 
 /* A reader that decrypts with its own RSA code, for a controlled conversion. */
 class ProviderReaderKey extends XMLSecurityKey

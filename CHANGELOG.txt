@@ -1,5 +1,21 @@
 xmlseclibs.php
 |||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Unreleased, 6.0.0
+Requirements:
+- Requires phpseclib 4.x (4.0.5 or later). 5.0.x required phpseclib 3.x. An
+  application with another dependency that still requires phpseclib 3 can add
+  phpseclib/phpseclib3_compat.
+Breaking Changes:
+- The key-loading exception is phpseclib4\Exception\NoKeyLoadedException
+  (was phpseclib3\Exception\NoKeyLoadedException).
+- Keys of a type an algorithm cannot use, and damaged key and certificate
+  encodings, are still rejected, but can be reported with a different
+  message: they are read by phpseclib 4.
+- getX509Certificate() and getX509Thumbprint() use the encoding the
+  certificate was read from. Earlier versions used the encoding phpseclib 3
+  wrote for the content it read, which is the same for a DER-encoded
+  certificate.
+|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
 21, Dec 2026, 5.0.2
 Requirements:
 - Requires phpseclib 3.x (3.0.60 or later; 5.0.1 required 3.0.59 or later).

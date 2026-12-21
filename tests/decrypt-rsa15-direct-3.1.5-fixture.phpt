@@ -18,8 +18,8 @@ decryptNode() declines EncryptedData encrypted directly with RSA-1.5, including 
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Crypt\RSA;
 
 /* A provider-backed reader, as used for a controlled conversion of an archive. */
 class ProviderReaderKey extends XMLSecurityKey

@@ -4,7 +4,7 @@ EncryptedKey must use an asymmetric key transport algorithm; symmetric keys reje
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\Crypt\PublicKeyLoader;
+use phpseclib4\Crypt\PublicKeyLoader;
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
 

@@ -7,7 +7,7 @@ use DOMElement;
 use DOMNode;
 use DOMXPath;
 use Exception;
-use phpseclib3\File\X509;
+use RobRichards\XMLSecLibs\Internal\Certificate;
 use RobRichards\XMLSecLibs\Utils\XPath as XPath;
 
 /**
@@ -2907,8 +2907,8 @@ class XMLSecurityDSig
         foreach ($certs as $X509Cert) {
             if ($issuerSerial || $subjectName) {
                 $pem = "-----BEGIN CERTIFICATE-----\n".chunk_split($X509Cert, 64, "\n")."-----END CERTIFICATE-----\n";
-                $x509 = new X509();
-                if ($certData = $x509->loadX509($pem)) {
+                $x509 = Certificate::load($pem);
+                if ($x509 !== null) {
                     if ($subjectName) {
                         $subjectNameValue = self::getX509NameString($x509, false);
                         if ($subjectNameValue !== null) {
@@ -2920,7 +2920,7 @@ class XMLSecurityDSig
                     }
                     if ($issuerSerial) {
                         $issuerName = self::getX509NameString($x509, true);
-                        $serialNumber = self::getX509SerialNumber($certData);
+                        $serialNumber = $x509->getSerialNumber();
                         if ($issuerName !== null && $serialNumber !== null) {
                             $x509IssuerNode = $baseDoc->createElementNS(self::XMLDSIGNS, $dsig_pfx.'X509IssuerSerial');
                             $x509DataNode->appendChild($x509IssuerNode);
@@ -2961,37 +2961,23 @@ class XMLSecurityDSig
      * multi-valued RDN (for example CN=Alice+OU=Eng), which getDN() with
      * DN_OPENSSL leaves out.
      *
-     * @param X509 $x509
+     * @param Certificate $x509
      * @param bool $issuer
      * @return string|null
      */
-    private static function getX509NameString(X509 $x509, $issuer)
+    private static function getX509NameString(Certificate $x509, $issuer)
     {
-        $dn = $issuer ? $x509->getIssuerDN(X509::DN_ARRAY) : $x509->getDN(X509::DN_ARRAY);
-        if (! is_array($dn) || empty($dn['rdnSequence']) || ! is_array($dn['rdnSequence'])) {
+        $attributes = $x509->getNameAttributes($issuer);
+        if ($attributes === null) {
             return null;
         }
 
         $dnArray = array();
-        foreach ($dn['rdnSequence'] as $rdn) {
-            foreach ($rdn as $attribute) {
-                $single = $x509->getDN(X509::DN_OPENSSL, array('rdnSequence' => array(array($attribute))));
-                if (! is_array($single)) {
-                    continue;
-                }
-                foreach ($single as $name => $value) {
-                    if ($value === '' && isset($attribute['value']) && is_array($attribute['value'])) {
-                        $raw = reset($attribute['value']);
-                        if (is_string($raw)) {
-                            $value = $raw;
-                        }
-                    }
-                    $name = self::X509_NAME_ALIASES[$name] ?? $name;
-                    $dnArray[$name] = isset($dnArray[$name])
-                        ? array_merge((array) $dnArray[$name], array($value))
-                        : $value;
-                }
-            }
+        foreach ($attributes as list($name, $value)) {
+            $name = self::X509_NAME_ALIASES[$name] ?? $name;
+            $dnArray[$name] = isset($dnArray[$name])
+                ? array_merge((array) $dnArray[$name], array($value))
+                : $value;
         }
         if (empty($dnArray)) {
             return null;
@@ -3008,22 +2994,6 @@ class XMLSecurityDSig
             }
         }
         return implode(',', $parts);
-    }
-
-    /**
-     * @param array $certData
-     * @return string|null
-     */
-    private static function getX509SerialNumber(array $certData)
-    {
-        if (! isset($certData['tbsCertificate']['serialNumber'])) {
-            return null;
-        }
-        $serial = $certData['tbsCertificate']['serialNumber'];
-        if (is_object($serial) && method_exists($serial, 'toString')) {
-            return $serial->toString();
-        }
-        return (string) $serial;
     }
 
     /**

@@ -16,7 +16,7 @@ See [SECURITY.md](SECURITY.md) for supported versions and reporting instructions
 
 # Requirements
 
-xmlseclibs requires PHP 8.3 or later, phpseclib 3.x (3.0.60 or later), and the DOM, libxml and OpenSSL extensions (phpseclib is used for crypto).
+xmlseclibs requires PHP 8.3 or later, phpseclib 4.x (4.0.5 or later), and the DOM, libxml and OpenSSL extensions (phpseclib is used for crypto).
 
 ## Security notes
 
@@ -36,6 +36,16 @@ xmlseclibs requires PHP 8.3 or later, phpseclib 3.x (3.0.60 or later), and the D
 * Documents carrying a `DOCTYPE` are rejected during signature verification (`locateSignature()` / `verifyDocument()`). This closes the entity-reference bypass in which an `Id="&e;"` attribute is resolved by `getAttribute()` but is invisible to the XPath reference lookup (a libxml2 hashing bug, the same root cause as CVE-2025-23369), causing `verify()` to validate a different node than the one your application reads. Set `$objDSig->forbidDoctype = false` only if you fully trust the document source and require DTD support.
 
 * **Legacy interoperability (temporary):** if you must accept documents/peers that rely on pre-4.0 behaviour, call `$objDSig->enableLegacyMode()` and/or `$objenc->enableLegacyMode()` once after construction. That restores the interoperability settings in one place (DOCTYPE allowed on verify, XPath transforms allowed on the low-level verify path with at most one per reference, SHA-1 signature and digest algorithms and RIPEMD-160 digests accepted on verify, RSA-1.5 key transport allowed, AES-CBC and TripleDES-CBC data decryption allowed). It does **not** change the transforms `verifyDocument()` accepts, SignatureMethod/key binding, uniform decryption errors, or DOCTYPE rejection in *decrypted* XML. Prefer migrating peers and removing the call.
+
+## Upgrading from 5.0 to 6.0
+
+This release requires phpseclib 4.x (4.0.5 or later); 5.0.x required phpseclib 3.x. Signing, verification, encryption, decryption and XML output are unchanged. What differs:
+
+* If another dependency of your application still requires phpseclib 3, add `phpseclib/phpseclib3_compat`, which provides the phpseclib 3 classes on top of phpseclib 4.
+* The key-loading exception is `phpseclib4\Exception\NoKeyLoadedException` (was `phpseclib3\Exception\NoKeyLoadedException`). Both extend `RuntimeException`.
+* phpseclib 4 loads more key types than phpseclib 3 (for example an X25519 key or certificate). A key of a type the algorithm cannot use is still rejected, with a different message (for example `Expected an RSA key` where 5.0.x reported `Unable to read key`).
+* Input that is not a well-formed key or certificate is read by a different parser, which can disagree with phpseclib 3 about whether a damaged encoding is accepted and about the message when it is not.
+* `getX509Certificate()` and `getX509Thumbprint()` use the encoding the certificate was read from. 5.0.x used the encoding phpseclib 3 wrote for the content it read, which is the same for a DER-encoded certificate.
 
 ## Upgrading from 4.0.x to 5.0
 

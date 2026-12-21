@@ -4,7 +4,8 @@ Certificate thumbprint check
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\File\X509;
+use RobRichards\XMLSecLibs\Internal\Certificate;
+use phpseclib4\Crypt\PublicKeyLoader;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
 
 $siteKey = new XMLSecurityKey(XMLSecurityKey::RSA_OAEP_MGF1P, array('type'=>'public'));
@@ -15,11 +16,10 @@ echo $thumbprint."\n";
 echo base64_encode($thumbprint)."\n";
 
 $certPem = file_get_contents(dirname(__FILE__) . '/mycert.pem');
-$x509 = new X509();
-if (! is_array($x509->loadX509($certPem))) {
+if (Certificate::load($certPem) === null) {
     throw new Exception('unable to load test certificate');
 }
-$siteKey->loadKey($x509->getPublicKey()->toString('PKCS8'));
+$siteKey->loadKey(PublicKeyLoader::load($certPem)->toString('PKCS8'));
 echo 'AFTER_RAW_CERT: '.($siteKey->getX509Certificate() === null ? 'null' : 'set')."\n";
 echo 'AFTER_RAW_THUMB: '.($siteKey->getX509Thumbprint() === null ? 'null' : 'set')."\n";
 

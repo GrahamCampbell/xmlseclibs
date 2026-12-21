@@ -6,7 +6,7 @@
  * Usage: php check.php <autoload|direct|direct-after-autoload|direct-phpseclib-only> [legacy]
  */
 
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
@@ -34,7 +34,7 @@ switch ($mode) {
         $vendor = __DIR__ . '/vendor';
         spl_autoload_register(static function (string $class) use ($vendor): void {
             $maps = [
-                'phpseclib3\\' => $vendor . '/phpseclib/phpseclib/phpseclib/',
+                'phpseclib4\\' => $vendor . '/phpseclib/phpseclib/phpseclib/',
                 'ParagonIE\\ConstantTime\\' => $vendor . '/paragonie/constant_time_encoding/src/',
             ];
             foreach ($maps as $prefix => $dir) {
@@ -47,7 +47,6 @@ switch ($mode) {
                 }
             }
         });
-        require $vendor . '/phpseclib/phpseclib/phpseclib/bootstrap.php';
         if (class_exists('RobRichards\\XMLSecLibs\\Internal\\KeyTransportAlgorithms')) {
             fwrite(STDERR, "setup error: xmlseclibs is already resolvable\n");
             exit(2);

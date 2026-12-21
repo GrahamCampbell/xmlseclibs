@@ -80,7 +80,11 @@ function rejectInVerifyDocument($legacy) {
     } catch (Exception $e) {
         $result = get_class($e).': '.$e->getMessage();
     }
-    $xmlErrors = libxml_get_errors();
+    /* Loading a key can leave parse errors behind: phpseclib also tries its
+     * XML key formats. An expression that was evaluated reports an XPath error. */
+    $xmlErrors = array_filter(libxml_get_errors(), function ($error) {
+        return strpos($error->message, 'not-a-function') !== false || ($error->code >= 1200 && $error->code < 1300);
+    });
     libxml_clear_errors();
     libxml_use_internal_errors($useInternal);
     restore_error_handler();

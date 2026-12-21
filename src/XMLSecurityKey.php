@@ -3,24 +3,26 @@ namespace RobRichards\XMLSecLibs;
 
 use DOMElement;
 use Exception;
+use RobRichards\XMLSecLibs\Internal\Certificate;
 use RobRichards\XMLSecLibs\Internal\KeyTransportAlgorithms;
-use phpseclib3\Crypt\AES;
-use phpseclib3\Crypt\Common\AsymmetricKey;
-use phpseclib3\Crypt\DSA;
-use phpseclib3\Crypt\EC;
-use phpseclib3\Crypt\EC\Formats\Keys\PKCS8 as ECPKCS8Format;
-use phpseclib3\Crypt\EC\PrivateKey as ECPrivateKey;
-use phpseclib3\Crypt\EC\PublicKey as ECPublicKey;
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Exception\NoKeyLoadedException;
-use phpseclib3\Crypt\RSA;
-use phpseclib3\Crypt\RSA\Formats\Keys\PKCS8 as PKCS8Format;
-use phpseclib3\Crypt\RSA\PrivateKey as RSAPrivateKey;
-use phpseclib3\Crypt\RSA\PublicKey as RSAPublicKey;
-use phpseclib3\Crypt\TripleDES;
-use phpseclib3\File\ASN1;
-use phpseclib3\File\ASN1\Maps;
-use phpseclib3\File\X509;
+use phpseclib4\Crypt\AES;
+use phpseclib4\Crypt\Common\AsymmetricKey;
+use phpseclib4\Crypt\DSA;
+use phpseclib4\Crypt\EC;
+use phpseclib4\Crypt\EC\Formats\Keys\PKCS8 as ECPKCS8Format;
+use phpseclib4\Crypt\EC\PrivateKey as ECPrivateKey;
+use phpseclib4\Crypt\EC\PublicKey as ECPublicKey;
+use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Exception\NoKeyLoadedException;
+use phpseclib4\Crypt\RSA;
+use phpseclib4\Crypt\RSA\Formats\Keys\PKCS8 as PKCS8Format;
+use phpseclib4\Crypt\RSA\PrivateKey as RSAPrivateKey;
+use phpseclib4\Crypt\RSA\PublicKey as RSAPublicKey;
+use phpseclib4\Crypt\TripleDES;
+use phpseclib4\Exception\KeyConstraintException;
+use phpseclib4\Exception\PasswordNeededException;
+use phpseclib4\File\ASN1;
+use phpseclib4\File\ASN1\Maps;
 
 /**
  * xmlseclibs.php
@@ -100,6 +102,11 @@ class XMLSecurityKey
      * padding / ciphertext-validity oracle from distinguishable errors.
      */
     const DECRYPTION_FAILURE = 'Failure decrypting Data';
+
+    /**
+     * The message phpseclib has for a key it cannot read.
+     */
+    private const UNREADABLE_KEY = 'Unable to read key';
 
     /**
      * Stable prefix of the exception the built-in decryptData() throws when
@@ -707,12 +714,11 @@ class XMLSecurityKey
         $certificate = null;
         $thumbprint = null;
         if ($isCert) {
-            $x509 = new X509();
-            $certData = $x509->loadX509($loadedKey);
-            if (! is_array($certData)) {
+            $x509 = Certificate::load($loadedKey);
+            if ($x509 === null) {
                 throw new Exception('Unable to extract certificate');
             }
-            $str_cert = $x509->saveX509($certData);
+            $str_cert = $x509->toPem();
             $str_cert = self::requireString($str_cert, 'Unable to export certificate');
             $certificate = $str_cert;
             $loadedKey = $str_cert;
@@ -823,7 +829,7 @@ class XMLSecurityKey
      *    still happens when the certificate parses but its public-key
      *    algorithm is unsupported (e.g. X25519). PublicKeyLoader only returns
      *    success when getPublicKey() yields a usable key. A standalone
-     *    X509::loadX509() check always runs after unsuccessful key loading so
+     *    certificate check always runs after unsuccessful key loading so
      *    certificate recognition does not depend on algorithm support.
      *
      * @param string $key
@@ -847,8 +853,7 @@ class XMLSecurityKey
         }
 
         try {
-            $x509 = new X509();
-            return is_array($x509->loadX509($key));
+            return Certificate::load($key) !== null;
         } catch (\Throwable $e) {
             return false;
         }
@@ -868,23 +873,25 @@ class XMLSecurityKey
      */
     private static function parsesAsAsn1KeyContainer(#[\SensitiveParameter] $key)
     {
+        /* phpseclib maps a structure when its members are read, so each
+         * candidate is read in full. An application can make phpseclib accept
+         * malformed members; that is turned off for the duration. */
+        $lenient = ASN1::isBlobsOnBadDecodesEnabled();
+        ASN1::disableBlobsOnBadDecodes();
         try {
-            $ber = ASN1::extractBER($key);
-            if ($ber === false) {
-                $ber = $key;
-            }
-            $decoded = ASN1::decodeBER($ber);
-            if (! $decoded) {
-                return false;
-            }
-
-            if (is_array(ASN1::asn1map($decoded[0], Maps\SubjectPublicKeyInfo::MAP))) {
-                return true;
-            }
-            if (is_array(ASN1::asn1map($decoded[0], Maps\OneAsymmetricKey::MAP))) {
-                return true;
+            $decoded = ASN1::decodeBER(ASN1::extractBER($key));
+            foreach (array(Maps\SubjectPublicKeyInfo::MAP, Maps\OneAsymmetricKey::MAP) as $map) {
+                try {
+                    ASN1::mapConstructed($decoded, $map)->toArray();
+                    return true;
+                } catch (\Exception $e) {
+                }
             }
         } catch (\Throwable $e) {
+        } finally {
+            if ($lenient) {
+                ASN1::enableBlobsOnBadDecodes();
+            }
         }
 
         return false;
@@ -1266,13 +1273,13 @@ class XMLSecurityKey
             case 'symmetric':
                 return $this->encryptSymmetric($data);
             case 'public':
-                $public = $this->configureRSAKey(PublicKeyLoader::load($this->key));
+                $public = $this->configureRSAKey($this->loadPublicKey());
                 if (! $public instanceof RSAPublicKey) {
                     throw new Exception('Expected an RSA public key');
                 }
                 try {
                     $encrypted = $public->encrypt($data);
-                } catch (\LengthException $e) {
+                } catch (KeyConstraintException $e) {
                     /* Raised by phpseclib when $data does not fit the modulus. A new
                      * exception keeps phpseclib's frames, which record $data, out of
                      * the trace. */
@@ -1339,7 +1346,9 @@ class XMLSecurityKey
      * Load $this->key, with $this->passphrase when one is set.
      *
      * A key that cannot be read is reported with a new NoKeyLoadedException
-     * raised here, with the same message, and a passphrase of the wrong type
+     * raised here, with the same message (also for an encrypted key and no
+     * passphrase, which phpseclib reports with another exception), and a
+     * passphrase of the wrong type
      * with a new TypeError with the same message. The phpseclib call frames
      * are not carried over: their recorded arguments
      * (zend.exception_ignore_args=0) include the passphrase.
@@ -1356,11 +1365,31 @@ class XMLSecurityKey
             return PublicKeyLoader::load($this->key);
         } catch (NoKeyLoadedException $e) {
             throw new NoKeyLoadedException($e->getMessage());
+        } catch (PasswordNeededException $e) {
+            throw new NoKeyLoadedException(self::UNREADABLE_KEY);
         } catch (\TypeError $e) {
             /* A passphrase that is not a string (it is a public property) fails
              * inside phpseclib with a TypeError, whose frames record both
              * arguments. Same class and message, no phpseclib frames. */
             throw new \TypeError($e->getMessage());
+        }
+    }
+
+    /**
+     * Load $this->key without a passphrase.
+     *
+     * phpseclib has its own exception for an encrypted key. It is reported
+     * as a key that cannot be read.
+     *
+     * @return AsymmetricKey
+     * @throws NoKeyLoadedException
+     */
+    private function loadPublicKey()
+    {
+        try {
+            return PublicKeyLoader::load($this->key);
+        } catch (PasswordNeededException $e) {
+            throw new NoKeyLoadedException(self::UNREADABLE_KEY);
         }
     }
 
@@ -1583,9 +1612,9 @@ class XMLSecurityKey
                 }
                 try {
                     if ($this->isECDSA()) {
-                        $public = $this->configureECKey(PublicKeyLoader::load($this->key));
+                        $public = $this->configureECKey($this->loadPublicKey());
                     } else {
-                        $public = $this->configureRSAKey(PublicKeyLoader::load($this->key));
+                        $public = $this->configureRSAKey($this->loadPublicKey());
                     }
                 } catch (Exception $e) {
                     throw new Exception('Cannot verify signature: ' . $e->getMessage(), 0, $e);
@@ -1746,7 +1775,7 @@ class XMLSecurityKey
             || in_array($curveName, array('Ed25519', 'Ed448', 'Curve25519', 'Curve448'), true)) {
             throw new Exception('Unsupported ECKeyValue curve');
         }
-        $curveClass = '\\phpseclib3\\Crypt\\EC\\Curves\\'.$curveName;
+        $curveClass = '\\phpseclib4\\Crypt\\EC\\Curves\\'.$curveName;
         if (! class_exists($curveClass)) {
             throw new Exception('Unsupported ECKeyValue curve');
         }

@@ -4,7 +4,7 @@ A copy of xmlseclibs.php and src/ works when the application's autoloader knows 
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 use ParagonIE\ConstantTime\Base64;
 
 /* Locate the phpseclib and constant-time-encoding sources the autoloader found. */
@@ -41,7 +41,7 @@ $child = <<<'PHP'
 /* Paths come in as arguments, so no path is ever written into PHP source. */
 list(, $phpseclib, $constantTime, $work, $tests) = $argv;
 $maps = array(
-    'phpseclib3\\' => $phpseclib . '/',
+    'phpseclib4\\' => $phpseclib . '/',
     'ParagonIE\\ConstantTime\\' => $constantTime . '/',
 );
 spl_autoload_register(function ($class) use ($maps) {
@@ -55,7 +55,6 @@ spl_autoload_register(function ($class) use ($maps) {
         }
     }
 });
-require $phpseclib . '/bootstrap.php';
 if (class_exists('RobRichards\\XMLSecLibs\\Internal\\KeyTransportAlgorithms')) {
     echo "setup error: already resolvable\n";
     exit(2);
