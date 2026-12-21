@@ -4,9 +4,9 @@ HMAC key confusion: reject unsupported standalone public keys (SM2, Diffie-Hellm
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Exception\NoKeyLoadedException;
-use phpseclib3\File\X509;
+use RobRichards\XMLSecLibs\Internal\Certificate;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\PublicKeyLoader;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Exception\NoKeyLoadedException;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
 
 /**
@@ -25,8 +25,7 @@ function assertUnsupportedStandaloneKey($path)
     } catch (NoKeyLoadedException $e) {
         /* expected */
     }
-    $x509 = new X509();
-    if (is_array($x509->loadX509($pem))) {
+    if (Certificate::load($pem) !== null) {
         throw new Exception($path.' must not parse as an X.509 certificate');
     }
     return $pem;

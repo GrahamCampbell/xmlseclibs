@@ -5,12 +5,13 @@ on: [push, pull_request]
 jobs:
 
   tests:
-    name: PHP ${{ matrix.php-versions }} Tests
+    name: PHP ${{ matrix.php-versions }} Tests (phpseclib ${{ matrix.phpseclib }})
     runs-on: ${{ matrix.operating-system }}
     strategy:
       matrix:
         operating-system: ['ubuntu-latest']
         php-versions: ['8.3', '8.4', '8.5', '8.6']
+        phpseclib: ['^3.0.60', '^4.0.5']
 
     steps:
       - uses: shivammathur/setup-php@v2
@@ -27,8 +28,14 @@ jobs:
           php -v
           php --ri openssl
 
+      - name: Select the phpseclib release line
+        run: composer require --no-update "phpseclib/phpseclib:${{ matrix.phpseclib }}"
+
       - name: Install Composer packages
         uses: ramsey/composer-install@v4
+
+      - name: Show installed phpseclib
+        run: composer show phpseclib/phpseclib
 
       - name: Run tests
         run: phpunit --coverage-clover clover.xml tests
@@ -39,8 +46,11 @@ jobs:
           files: ./clover.xml
 
   lowest-dependencies:
-    name: PHP 8.3 Tests (lowest dependencies)
+    name: PHP 8.3 Tests (lowest dependencies, phpseclib ${{ matrix.phpseclib }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        phpseclib: ['^3.0.60', '^4.0.5']
 
     steps:
       - uses: shivammathur/setup-php@v2
@@ -56,6 +66,9 @@ jobs:
         run: |
           php -v
           php --ri openssl
+
+      - name: Select the phpseclib release line
+        run: composer require --no-update "phpseclib/phpseclib:${{ matrix.phpseclib }}"
 
       - name: Install lowest Composer packages
         uses: ramsey/composer-install@v4
@@ -74,16 +87,18 @@ jobs:
       - name: Run consumer checks
         env:
           CONSUMER_PREFER_LOWEST: '1'
+          CONSUMER_PHPSECLIB: ${{ matrix.phpseclib }}
         run: bash tests/consumer/run.sh
 
   older-openssl:
-    name: PHP ${{ matrix.php }} Tests (OpenSSL 3.0)
+    name: PHP ${{ matrix.php }} Tests (OpenSSL 3.0, phpseclib ${{ matrix.phpseclib }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         php: ['8.3', '8.4', '8.5', '8.6']
+        phpseclib: ['^3.0.60', '^4.0.5']
     container:
       image: php:${{ matrix.php }}-cli-bookworm
     steps:
@@ -117,6 +132,7 @@ jobs:
           composer --working-dir=/tmp/xmlseclibs-test-tools require --dev --no-interaction --prefer-dist phpunit/phpunit:^9.6
       - name: Install library dependencies
         run: |
+          composer require --no-update "phpseclib/phpseclib:${{ matrix.phpseclib }}"
           composer install --no-interaction --prefer-dist
           composer show phpseclib/phpseclib
       - name: Run existing library tests

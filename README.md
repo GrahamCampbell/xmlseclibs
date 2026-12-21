@@ -16,7 +16,16 @@ See [SECURITY.md](SECURITY.md) for supported versions and reporting instructions
 
 # Requirements
 
-xmlseclibs requires PHP 8.3 or later, phpseclib 3.x (3.0.60 or later), and the DOM, libxml and OpenSSL extensions (phpseclib is used for crypto).
+xmlseclibs requires PHP 8.3 or later, phpseclib 3.x (3.0.60 or later) or phpseclib 4.x (4.0.5 or later), and the DOM, libxml and OpenSSL extensions (phpseclib is used for crypto). See [phpseclib 3 and phpseclib 4](#phpseclib-3-and-phpseclib-4).
+
+## phpseclib 3 and phpseclib 4
+
+Both phpseclib release lines are supported, and Composer installs whichever one the rest of your dependencies allow. xmlseclibs uses phpseclib 4 when its classes can be loaded and phpseclib 3 otherwise. Signing, verification, encryption and decryption behave the same with both, and XML output is the same. What differs:
+
+* The key-loading exception is the one of the installed release line: `phpseclib3\Exception\NoKeyLoadedException` with phpseclib 3, `phpseclib4\Exception\NoKeyLoadedException` with phpseclib 4. Both extend `RuntimeException`; catch that, or the class of the release line you install.
+* phpseclib 4 loads more key types than phpseclib 3 (for example an X25519 key or certificate). A key of a type the algorithm cannot use is still rejected, with a different message (for example `Expected an RSA key` where phpseclib 3 reports `Unable to read key`).
+* Input that is not a well-formed key or certificate is read by a different parser, so the two can disagree about whether a damaged encoding is accepted and about the message when it is not.
+* With phpseclib 4, `getX509Certificate()` and `getX509Thumbprint()` use the encoding the certificate was read from. With phpseclib 3 they use the encoding phpseclib writes for the content it read, which is the same for a DER-encoded certificate.
 
 ## Security notes
 

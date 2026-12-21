@@ -4,9 +4,9 @@ XMLSecEnc::$allowedKeyAlgorithms defaults to DEFAULT_KEY_ALGORITHMS (RSA-OAEP on
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\Crypt\AES;
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Crypt\RSA;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\AES;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\PublicKeyLoader;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\RSA;
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;

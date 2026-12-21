@@ -5,8 +5,10 @@
 //
 // Usage: php check-lowest.php <composer.json> <vendor-dir>
 //
-// Only plain lower bounds are supported ("^X.Y.Z", "~X.Y.Z", ">=X.Y.Z");
-// any other form fails so the check is updated with composer.json.
+// Only plain lower bounds are supported ("^X.Y.Z", "~X.Y.Z", ">=X.Y.Z"), and
+// alternatives of them ("^X.Y.Z || ^A.B.C"), where the installed version must
+// be the lower bound of one alternative; any other form fails so the check is
+// updated with composer.json.
 if ($argc !== 3) {
     fwrite(STDERR, "usage: php check-lowest.php <composer.json> <vendor-dir>\n");
     exit(2);
@@ -26,17 +28,21 @@ foreach ($root['require'] ?? [] as $name => $constraint) {
     if (strpos($name, '/') === false) {
         continue; // php and ext-* are platform requirements
     }
-    if (!preg_match('/^\s*(?:\^|~|>=\s*)v?(\d+\.\d+\.\d+)\s*$/', $constraint, $m)) {
-        fwrite(STDERR, "check-lowest: $name: unsupported constraint \"$constraint\"\n");
-        $status = 1;
-        continue;
+    $bounds = [];
+    foreach (explode('||', $constraint) as $alternative) {
+        if (!preg_match('/^\s*(?:\^|~|>=\s*)v?(\d+\.\d+\.\d+)\s*$/', $alternative, $m)) {
+            fwrite(STDERR, "check-lowest: $name: unsupported constraint \"$constraint\"\n");
+            $status = 1;
+            continue 2;
+        }
+        $bounds[] = $m[1];
     }
-    $expected = $m[1];
+    $expected = implode(' or ', $bounds);
     $actual = $versions[strtolower($name)] ?? null;
     if ($actual === null) {
         fwrite(STDERR, "check-lowest: $name is not installed (expected $expected)\n");
         $status = 1;
-    } elseif ($actual !== $expected) {
+    } elseif (!in_array($actual, $bounds, true)) {
         fwrite(STDERR, "check-lowest: $name $actual installed, expected the lower bound $expected from \"$constraint\"\n");
         $status = 1;
     } else {

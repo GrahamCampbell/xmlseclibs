@@ -11,6 +11,9 @@
 # --prefer-lowest --prefer-stable), print the resolved versions, and check
 # that each package xmlseclibs requires is installed at the lower bound of its
 # composer.json constraint.
+#
+# Set CONSUMER_PHPSECLIB to a constraint (for example "^4.0.5") to have the
+# consumer project require that phpseclib release line.
 set -eu
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 ref="${1:-HEAD}"
@@ -19,11 +22,15 @@ trap 'rm -rf "$work"' EXIT
 
 mkdir "$work/pkg" "$work/consumer"
 git -C "$root" archive "$ref" | tar -x -C "$work/pkg"
+phpseclib=""
+if [ -n "${CONSUMER_PHPSECLIB:-}" ]; then
+  phpseclib=", \"phpseclib/phpseclib\": \"$CONSUMER_PHPSECLIB\""
+fi
 cat > "$work/consumer/composer.json" <<JSON
 {
   "name": "example/consumer",
   "repositories": [{ "type": "path", "url": "../pkg", "options": { "symlink": false, "versions": { "robrichards/xmlseclibs": "5.0.0" } } }],
-  "require": { "robrichards/xmlseclibs": "5.0.0" }
+  "require": { "robrichards/xmlseclibs": "5.0.0"$phpseclib }
 }
 JSON
 cp "$root/tests/consumer/check.php" "$work/consumer/check.php"

@@ -4,11 +4,12 @@ A copy of xmlseclibs.php and src/ works when the application's autoloader knows 
 <?php
 require(dirname(__FILE__) . '/../xmlseclibs.php');
 
-use phpseclib3\Crypt\RSA;
+use RobRichards\XMLSecLibs\Internal\Phpseclib;
 use ParagonIE\ConstantTime\Base64;
 
 /* Locate the phpseclib and constant-time-encoding sources the autoloader found. */
-$phpseclib = dirname((new ReflectionClass(RSA::class))->getFileName(), 2);
+$namespace = Phpseclib::getNamespace();
+$phpseclib = dirname((new ReflectionClass($namespace . '\\Crypt\\RSA'))->getFileName(), 2);
 $constantTime = dirname((new ReflectionClass(Base64::class))->getFileName());
 
 function copyTree($from, $to) {
@@ -39,9 +40,9 @@ copy(dirname(__FILE__) . '/../xmlseclibs.php', "$work/app/lib/xmlseclibs.php");
 $child = <<<'PHP'
 <?php
 /* Paths come in as arguments, so no path is ever written into PHP source. */
-list(, $phpseclib, $constantTime, $work, $tests) = $argv;
+list(, $namespace, $phpseclib, $constantTime, $work, $tests) = $argv;
 $maps = array(
-    'phpseclib3\\' => $phpseclib . '/',
+    $namespace . '\\' => $phpseclib . '/',
     'ParagonIE\\ConstantTime\\' => $constantTime . '/',
 );
 spl_autoload_register(function ($class) use ($maps) {
@@ -55,7 +56,10 @@ spl_autoload_register(function ($class) use ($maps) {
         }
     }
 });
-require $phpseclib . '/bootstrap.php';
+/* phpseclib 3 has a bootstrap file; phpseclib 4 does not. */
+if (is_file($phpseclib . '/bootstrap.php')) {
+    require $phpseclib . '/bootstrap.php';
+}
 if (class_exists('RobRichards\\XMLSecLibs\\Internal\\KeyTransportAlgorithms')) {
     echo "setup error: already resolvable\n";
     exit(2);
@@ -98,7 +102,7 @@ PHP;
 $script = "$work/child.php";
 file_put_contents($script, $child);
 $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script);
-foreach (array($phpseclib, $constantTime, $work, dirname(__FILE__)) as $argument) {
+foreach (array($namespace, $phpseclib, $constantTime, $work, dirname(__FILE__)) as $argument) {
     $command .= ' ' . escapeshellarg($argument);
 }
 echo trim((string) shell_exec($command . ' 2>&1')), "\n";

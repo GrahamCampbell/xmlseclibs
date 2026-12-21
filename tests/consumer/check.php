@@ -6,7 +6,6 @@
  * Usage: php check.php <autoload|direct|direct-after-autoload|direct-phpseclib-only> [legacy]
  */
 
-use phpseclib3\Crypt\RSA;
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
@@ -14,6 +13,9 @@ use RobRichards\XMLSecLibs\XMLSecurityKey;
 $mode = $argv[1] ?? 'autoload';
 $legacy = ($argv[2] ?? '') === 'legacy';
 $package = __DIR__ . '/vendor/robrichards/xmlseclibs/xmlseclibs.php';
+// phpseclib 3 has a bootstrap file; phpseclib 4 does not.
+$phpseclib = __DIR__ . '/vendor/phpseclib/phpseclib/phpseclib/';
+$namespace = is_file($phpseclib . 'bootstrap.php') ? 'phpseclib3' : 'phpseclib4';
 
 switch ($mode) {
     case 'autoload':
@@ -32,9 +34,9 @@ switch ($mode) {
         // The application loads phpseclib through its own autoloader, which has no
         // mapping for xmlseclibs, and then includes the package file directly.
         $vendor = __DIR__ . '/vendor';
-        spl_autoload_register(static function (string $class) use ($vendor): void {
+        spl_autoload_register(static function (string $class) use ($vendor, $phpseclib, $namespace): void {
             $maps = [
-                'phpseclib3\\' => $vendor . '/phpseclib/phpseclib/phpseclib/',
+                $namespace . '\\' => $phpseclib,
                 'ParagonIE\\ConstantTime\\' => $vendor . '/paragonie/constant_time_encoding/src/',
             ];
             foreach ($maps as $prefix => $dir) {
@@ -47,7 +49,9 @@ switch ($mode) {
                 }
             }
         });
-        require $vendor . '/phpseclib/phpseclib/phpseclib/bootstrap.php';
+        if ($namespace === 'phpseclib3') {
+            require $phpseclib . 'bootstrap.php';
+        }
         if (class_exists('RobRichards\\XMLSecLibs\\Internal\\KeyTransportAlgorithms')) {
             fwrite(STDERR, "setup error: xmlseclibs is already resolvable\n");
             exit(2);
@@ -62,7 +66,7 @@ switch ($mode) {
 $alg = $legacy ? XMLSecurityKey::RSA_SHA1 : XMLSecurityKey::RSA_SHA256;
 $digest = $legacy ? XMLSecurityDSig::SHA1 : XMLSecurityDSig::SHA256;
 
-$private = RSA::createKey(2048);
+$private = ($namespace . '\\Crypt\\RSA')::createKey(2048);
 $privatePem = $private->toString('PKCS8');
 $publicPem = $private->getPublicKey()->toString('PKCS8');
 

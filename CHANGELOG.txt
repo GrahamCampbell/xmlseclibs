@@ -1,5 +1,19 @@
 xmlseclibs.php
 |||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
+Unreleased, 5.1.0
+Requirements:
+- Requires phpseclib 3.x (3.0.60 or later) or phpseclib 4.x (4.0.5 or later).
+  5.0.2 required phpseclib 3.x.
+Features:
+- phpseclib 4 is supported next to phpseclib 3. The library uses phpseclib 4
+  when its classes can be loaded and phpseclib 3 otherwise. Behaviour with
+  phpseclib 3 is unchanged. With phpseclib 4, signing, verification,
+  encryption, decryption and XML output are the same; the README section
+  "phpseclib 3 and phpseclib 4" lists what differs: the namespace of
+  NoKeyLoadedException, the messages for keys of an unusable type and for
+  damaged encodings, and the encoding behind getX509Certificate() and
+  getX509Thumbprint().
+|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||
 21, Dec 2026, 5.0.2
 Requirements:
 - Requires phpseclib 3.x (3.0.60 or later; 5.0.1 required 3.0.59 or later).

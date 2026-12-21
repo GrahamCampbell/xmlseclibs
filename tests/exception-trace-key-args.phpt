@@ -26,7 +26,9 @@ require(dirname(__FILE__) . '/../xmlseclibs.php');
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
 use RobRichards\XMLSecLibs\XMLSecEnc;
-use phpseclib3\Crypt\PublicKeyLoader;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\Common\AsymmetricKey;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\PublicKeyLoader;
+use RobRichards\XMLSecLibs\Internal\Phpseclib\Crypt\RSA;
 
 $dir = dirname(__FILE__);
 $rsaPem = file_get_contents($dir . '/privkey.pem');
@@ -69,7 +71,7 @@ function walkArgument($value, $where, array $secrets, array &$found, $depth = 0)
         foreach ($value as $v) {
             walkArgument($v, $where, $secrets, $found, $depth + 1);
         }
-    } elseif ($value instanceof \phpseclib3\Crypt\Common\PrivateKey) {
+    } elseif ($value instanceof AsymmetricKey) {
         $found[] = "$where: private key object";
     } elseif ($value instanceof XMLSecurityKey) {
         $found[] = "$where: XMLSecurityKey object";
@@ -107,7 +109,8 @@ function check($label, callable $fn, $showMessage = true) {
         echo "$label: no exception\n";
     } catch (Throwable $e) {
         $found = findings($e, $secrets);
-        echo "$label: " . get_class($e) . ': ' . ($showMessage ? $e->getMessage() : '(message not shown)') . ': '
+        /* The root namespace of phpseclib depends on its release line. */
+        echo "$label: " . preg_replace('/^phpseclib\d\\\\/', 'phpseclib\\', get_class($e)) . ': ' . ($showMessage ? $e->getMessage() : '(message not shown)') . ': '
             . ($found ? implode('; ', $found) : 'clean') . "\n";
     }
 }
@@ -204,7 +207,7 @@ check('XMLSecEnc::encryptNode(), key without data', function () {
     $enc->encryptNode(new XMLSecurityKey(XMLSecurityKey::AES256_GCM));
 });
 /* Data that does not fit a small RSA modulus fails inside phpseclib. */
-$smallPublic = \phpseclib3\Crypt\RSA::createKey(512)->getPublicKey()->toString('PKCS8');
+$smallPublic = RSA::createKey(512)->getPublicKey()->toString('PKCS8');
 $sessionKey = 'session-trace-0123456789-abcdef';
 $secrets['session key'] = $sessionKey;
 check('encryptData, data longer than the RSA modulus allows', function () use ($smallPublic, $sessionKey) {
@@ -335,23 +338,23 @@ try {
 }
 ?>
 --EXPECT--
-signData, wrong passphrase: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
-decryptData, wrong passphrase: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
-getECPublicKeyData, wrong passphrase: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+signData, wrong passphrase: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
+decryptData, wrong passphrase: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
+getECPublicKeyData, wrong passphrase: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 signData, EC key for RSA-SHA256: Exception: Expected an RSA key: clean
 HMAC loadKey, RSA private key: Exception: Asymmetric key material cannot be used as an HMAC key: clean
 AES-256 loadKey, short key: Exception: Failure decrypting Data: clean
-XMLSecurityDSig::signData(), wrong passphrase: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+XMLSecurityDSig::signData(), wrong passphrase: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 XMLSecEnc::encryptKey(), private key as transport key: Exception: Encrypting with a private key is not supported: clean
 XMLSecEnc::encryptNode(), key without data: Exception: Key is not loaded: clean
 encryptData, data longer than the RSA modulus allows: LengthException: Message too long: clean
 XMLSecEnc::encryptKey(), session key longer than the RSA modulus allows: LengthException: Message too long: clean
 signData, passphrase that is an array: TypeError: (message not shown): clean
 getECPublicKeyData, passphrase that is an array: TypeError: (message not shown): clean
-encryptData, encrypted RSA key as public key, passphrase set: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+encryptData, encrypted RSA key as public key, passphrase set: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 verifySignature RSA, encrypted RSA key as public key, passphrase set: Exception: Cannot verify signature: Unable to read key: clean
 verifySignature EC, encrypted RSA key as public key, passphrase set: Exception: Cannot verify signature: Unable to read key: clean
-encryptData, truncated key as public key, passphrase set: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+encryptData, truncated key as public key, passphrase set: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 verifySignature RSA, truncated key as public key, passphrase set: Exception: Cannot verify signature: Unable to read key: clean
 verifySignature EC, truncated key as public key, passphrase set: Exception: Cannot verify signature: Unable to read key: clean
 encryptData, private key as public key, passphrase set: Exception: Expected an RSA public key: clean
@@ -362,14 +365,14 @@ helper: nested string: Exception: failure: 0#0 holder: passphrase
 helper: nested phpseclib key: Exception: failure: 0#0 holder: private key object
 helper: secret in message: Exception: failed with pw-trace-1234: 0#0 holderWithSecretMessage: passphrase; 0 message or trace text: passphrase; 1#0 holderWithSecretMessage: passphrase; 1 message or trace text: passphrase
 helper: sensitive argument: Exception: x: clean
-sign(), wrong passphrase, default: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+sign(), wrong passphrase, default: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 verifyDocument(), key type mismatch, default: Exception: SignatureMethod algorithm does not match the supplied key type: clean
-decrypt, wrong passphrase, default: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+decrypt, wrong passphrase, default: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 decrypt, EncryptedKey does not decrypt, default: Exception: Failure decrypting Data: clean
 decrypt, right passphrase, default: no exception
-sign(), wrong passphrase, legacy: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+sign(), wrong passphrase, legacy: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 verifyDocument(), key type mismatch, legacy: Exception: SignatureMethod algorithm does not match the supplied key type: clean
-decrypt, wrong passphrase, legacy: phpseclib3\Exception\NoKeyLoadedException: Unable to read key: clean
+decrypt, wrong passphrase, legacy: phpseclib\Exception\NoKeyLoadedException: Unable to read key: clean
 decrypt, EncryptedKey does not decrypt, legacy: Exception: Failure decrypting Data: clean
 decrypt, right passphrase, legacy: no exception
 sign() argument: SensitiveParameterValue
